@@ -1,0 +1,22 @@
+# model weights / checkpoints — never commit
+*.safetensors
+*.gguf
+*.pt
+*.bin
+glm52-hybrid*/
+*-abliterated*/
+
+# secrets / local
+*.token
+.hf_token
+.env
+*.key
+.credentials.json
+
+# python
+__pycache__/
+*.pyc
+.venv/
+
+# os
+.DS_Store
