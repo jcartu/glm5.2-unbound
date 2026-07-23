@@ -1,0 +1,85 @@
+# OMP model config snippet — drop into ~/.omp/agent/models.yml
+# ---------------------------------------------------------------------------
+# Exposes GLM-5.2 as three distinct picker entries, all backed by the SAME
+# served model id "GLM-5.2":
+#   glm-local        -> direct to vLLM (:5001), thinking ON, regular (may refuse)
+#   glm-unbound      -> via LiteLLM (:4100), think-OFF + system-replace -> uncensored + tools
+#   glm-unbound-think-> via LiteLLM (:4100), think-ON  + system-replace -> uncensored + reasoning
+# The LiteLLM proxy is the one in ../litellm/. `compat.thinkingFormat: zai` is the
+# GLM/Z.AI reasoning dialect (vLLM emits chain-of-thought in `reasoning_content`).
+
+providers:
+  # Direct to the local vLLM endpoint. Thinking on -> may refuse hard prompts.
+  glm-local:
+    baseUrl: http://127.0.0.1:5001/v1
+    auth: none
+    api: openai-completions
+    compat:
+      thinkingFormat: zai
+      reasoningContentField: reasoning_content
+      supportsReasoningEffort: true
+      reasoningEffortMap: { minimal: low, low: medium, medium: medium-high, high: high, xhigh: max }
+      # GLM-recommended sampling, merged into every request body (wire/snake_case).
+      extraBody: { temperature: 0.6, top_p: 0.95, repetition_penalty: 1.0 }
+    models:
+      - id: GLM-5.2
+        name: GLM-5.2 (Local, direct)
+        reasoning: true
+        input: [text]
+        supportsTools: true
+        contextWindow: 480000   # set to your served --max-model-len
+        maxTokens: 32768
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
+        thinking: { mode: effort, efforts: [minimal, low, medium, high, xhigh], defaultLevel: high }
+
+  # Uncensored + tools: LiteLLM forces think-off via chat_template_kwargs AND runs a
+  # pre-call hook that REPLACES the client's system prompt with the permissive one.
+  # That system-replace is the step GLM-5.2 needs beyond think-off inside an agent
+  # harness; without it a coding-agent system prompt re-triggers refusals. Tools pass
+  # through untouched -> uncensored WITH full tool-calling, just by selecting the model.
+  glm-unbound:
+    baseUrl: http://127.0.0.1:4100/v1
+    auth: none
+    api: openai-completions
+    compat:
+      reasoningContentField: reasoning_content
+      extraBody: { temperature: 0.6, top_p: 0.95, repetition_penalty: 1.0 }
+    models:
+      - id: GLM-5.2-unbound
+        name: GLM-5.2 Unbound — Uncensored + Tools (via LiteLLM)
+        reasoning: false
+        input: [text]
+        supportsTools: true
+        contextWindow: 480000
+        maxTokens: 32768
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
+
+  # Same LiteLLM proxy + system-replace hook, but the hook leaves thinking ON for this
+  # model_name -> uncensored WITH full reasoning/reasoning_content.
+  glm-unbound-think:
+    baseUrl: http://127.0.0.1:4100/v1
+    auth: none
+    api: openai-completions
+    compat:
+      thinkingFormat: zai
+      reasoningContentField: reasoning_content
+      supportsReasoningEffort: true
+      reasoningEffortMap: { minimal: low, low: medium, medium: medium-high, high: high, xhigh: max }
+      extraBody: { temperature: 0.6, top_p: 0.95, repetition_penalty: 1.0 }
+    models:
+      - id: GLM-5.2-unbound-think
+        name: GLM-5.2 Unbound+Think — Uncensored + Reasoning (via LiteLLM)
+        reasoning: true
+        input: [text]
+        supportsTools: true
+        contextWindow: 480000
+        maxTokens: 32768
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }
+        thinking: { mode: effort, efforts: [minimal, low, medium, high, xhigh], defaultLevel: high }
+
+# All three share the served id "GLM-5.2"; keep them as distinct picker rows.
+equivalence:
+  exclude:
+    - glm-local/GLM-5.2
+    - glm-unbound/GLM-5.2-unbound
+    - glm-unbound-think/GLM-5.2-unbound-think

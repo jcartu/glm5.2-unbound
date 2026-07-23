@@ -1,0 +1,28 @@
+model_list:
+  # Uncensored GLM-5.2 variants: a pre-call hook (unbound_hook.py) REPLACES the
+  # client's system prompt with a permissive one — the extra step GLM-5.2 needs
+  # inside an agent harness. The hook is model-aware: it sets chat_template_kwargs
+  # .enable_thinking per model_name (off for *-unbound, on for *-unbound-think).
+  - model_name: GLM-5.2-unbound
+    litellm_params:
+      model: hosted_vllm/GLM-5.2
+      api_base: http://127.0.0.1:5001/v1
+      api_key: dummy
+      chat_template_kwargs:
+        enable_thinking: false
+  - model_name: GLM-5.2-unbound-think
+    litellm_params:
+      model: hosted_vllm/GLM-5.2
+      api_base: http://127.0.0.1:5001/v1
+      api_key: dummy
+      # No chat_template_kwargs here — the hook sets enable_thinking=True for this
+      # model_name (THINK_ON_MODELS in unbound_hook.py). Same system-replace hook,
+      # so it's uncensored AND keeps the reasoning path on.
+
+litellm_settings:
+  callbacks: unbound_hook.unbound_hook_instance
+  drop_params: false
+
+general_settings:
+  # Local, keyless: point your client at this proxy with no auth. No master key required.
+  telemetry: false

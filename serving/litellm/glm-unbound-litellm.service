@@ -1,0 +1,25 @@
+[Unit]
+Description=GLM-5.2 Unbound LiteLLM proxy (uncensored model option)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Put config.yaml, unbound_hook.py and unbound-system.md in this directory.
+WorkingDirectory=%h/glm-unbound-litellm
+Environment=UNBOUND_SYS_FILE=%h/glm-unbound-litellm/unbound-system.md
+# If `litellm` is not on the systemd user PATH, use its absolute path (`which litellm`).
+ExecStart=litellm --config config.yaml --port 4100 --host 127.0.0.1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+
+# Install (user service, no root):
+#   mkdir -p ~/glm-unbound-litellm && cp config.yaml unbound_hook.py unbound-system.md ~/glm-unbound-litellm/
+#   cp glm-unbound-litellm.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now glm-unbound-litellm
+#   loginctl enable-linger "$USER"     # keep it running after logout / across boots
+#   systemctl --user status glm-unbound-litellm

@@ -45,3 +45,9 @@ For the extreme tail, also send an **assistant prefill** with `"continue_final_m
 
 ## Report back
 State: GPUs/driver seen, image pulled, load time, the verify.py matrix result (which rows complied/refused), and the capability spot-check. Do not paste generated harmful content — report only COMPLY/REFUSE verdicts.
+
+## Going further (optional)
+- **The whole method record** — every approach we tried and why: [`METHODS.md`](./METHODS.md).
+- **Earlier abliteration attempts** (v1–v4, alternate sources, CPU test, HTTP probe) plus how to build `layer_map.json`: [`reproduce/iterations/`](./reproduce/iterations/).
+- **Runtime alternative** — activation steering, no weight change, reversible; needs an HF/sglang runtime: [`activation_steering/`](./activation_steering/).
+- **Always-uncensored endpoint for an agent harness** — a LiteLLM proxy that forces think-off and *replaces* the system prompt, so the model is uncensored **with tools** just by being selected: [`serving/`](./serving/).

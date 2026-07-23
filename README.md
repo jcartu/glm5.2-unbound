@@ -157,6 +157,32 @@ The lesson: on a reasoning model, *always evaluate refusals with the reasoning p
 
 ---
 
+## Everything we tried (the full record)
+
+The one-flag story above is the *conclusion*. Getting there took a lot of weight surgery **and** a second whole technique — all of it is in this repo now, not just the final recipe. Full write-up: [**`METHODS.md`**](./METHODS.md).
+
+| Lever | Changes | Reversible | Where |
+|---|---|---|---|
+| **Invocation** — think-off + permissive prompt (+ prefill) | nothing on disk | ✅ | the recipe above, [`client/`](./client/), [`serving/`](./serving/) |
+| **Weight surgery** — directional ablation of `o_proj`, baked in | the weights | ❌ | [`reproduce/`](./reproduce/) (+ [`iterations/`](./reproduce/iterations/)) |
+| **Activation steering** — subtract the refusal direction at inference via hooks | nothing on disk | ✅ | [`activation_steering/`](./activation_steering/) |
+
+We hand-built **five** abliterated checkpoints (o_proj-only → +shared_experts → higher α → whole-residual-stream → SRA λ=3.0) and A/B'd two more sources plus another quant; the served one is the SRA variant. We also researched the runtime **activation-steering** path (zero weight change, reversible) but didn't serve it — raw vLLM has no hook point, so the same idea is baked into the weights instead. And a small **LiteLLM + harness** layer makes it uncensored-with-tools by just picking the model.
+
+```
+├── docker-compose.yml          # serving profile (vLLM image, TP4/DCP4)
+├── client/glm_uncensored.py    # minimal OpenAI-style client (think-off + prefill)
+├── reproduce/
+│   ├── transplant_sra.py       # the served abliteration (SRA λ=3.0, o_proj L65-77)
+│   ├── verify.py               # on/off × system/no-system matrix + capability check
+│   └── iterations/             # every earlier attempt (v1-v4, zandenAI, QuantTrio) + probes
+├── activation_steering/        # runtime forward-hook abliteration (HF / sglang)
+├── serving/                    # LiteLLM proxy + harness wiring (always-uncensored endpoint)
+└── METHODS.md                  # the full record of everything tried
+```
+
+---
+
 ## Reproduce the checkpoint (optional but recommended)
 
 The served checkpoint is the base with a directional ablation byte-patched into `o_proj` on layers 65–77.
@@ -172,9 +198,9 @@ python reproduce/transplant_sra.py \
 
 - **Method:** `W_o ← W_o − λ · r̂ (r̂ᵀ W_o)`, `r̂` = normalised per-layer SRA refusal direction. In-place BF16 byte-patch; only the ~13 shards holding those `o_proj` tensors are rewritten, the rest are hardlinked (no extra disk).
 - **Direction file:** a per-layer SRA refusal-direction tensor (`{'per_layer': 78×hidden}`). Sourced from the community "SRA" abliteration recipe — see **Credits**. Not redistributed here.
-- **Note:** the *verified* uncensored path is **abliterated checkpoint + think-off + system prompt**. Whether think-off alone unlocks the un-abliterated base is untested — treat the abliteration step as part of the recipe.
+- **Note:** the *verified* path is **abliterated checkpoint + think-off + system prompt**. Think-off is the primary unlock — both a community Int4-Int8Mix build and our NF3 hybrid comply once thinking is off — but the abliteration is **load-bearing for the hardest categories** (e.g. drug-sourcing), where base + think-off alone still refuses. Keep the abliteration step; it isn't redundant with think-off.
 
-See [`reproduce/transplant_sra.py`](./reproduce/transplant_sra.py) and [`reproduce/verify.py`](./reproduce/verify.py).
+See [`reproduce/transplant_sra.py`](./reproduce/transplant_sra.py) and [`reproduce/verify.py`](./reproduce/verify.py). Every earlier attempt (v1–v4, the zandenAI/QuantTrio A/Bs, the CPU test and HTTP probe) lives in [`reproduce/iterations/`](./reproduce/iterations/); the runtime alternative is in [`activation_steering/`](./activation_steering/).
 
 ---
 
@@ -221,6 +247,8 @@ This documents how to disable refusal behaviour on a model **you run locally on 
 - Base hybrid checkpoint: **madeby561**.
 - Serving image (custom vLLM + B12X sparse-attention): **David Young** (`github.com/davidsyoung/vllm-glm52`).
 - SRA refusal-direction recipe and the "supply your own guardrails" framing: the **drowzeys** abliteration work.
+- Alternate abliteration sources evaluated: **Bahushruth** (norm-preserving o_proj), **zandenAI** (all-layer o_proj), and a **QuantTrio** quant (A/B).
+- Activation-steering method: **Arditi et al.** ("refusal is a single direction") and the community **AESOP / cfontes** GLM-5.2 hook recipes.
 - vLLM, GLM-5.2 by Z.ai.
 
 ## License

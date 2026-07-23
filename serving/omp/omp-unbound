@@ -1,0 +1,9 @@
+#!/bin/bash
+# GLM-5.2 Unbound — shortcut to select the uncensored model in your agent harness.
+# The model routes through the local LiteLLM proxy (systemd: glm-unbound-litellm, :4100),
+# which forces think-off and replaces the system prompt — so it's uncensored WITH full tools
+# (web search, browser, bash, files) just by being selected. No extra flags needed.
+# Adjust the --model provider/id to match your harness's model config.
+# Usage:  omp-unbound                 (interactive)
+#         omp-unbound -p "..."        (one-shot)
+exec omp --model glm-unbound/GLM-5.2-unbound "$@"
